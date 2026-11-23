@@ -16,7 +16,7 @@ export default [
   // ESLint's recommended rules.
   js.configs.recommended,
 
-  // Apply to every JavaScript file in the three sub-projects.
+  // Apply to every JavaScript file in the sub-projects.
   {
     files: ["**/*.js"],
     languageOptions: {
@@ -29,9 +29,9 @@ export default [
 
   // Express only treats 4-argument middleware as an error handler, so the
   // unused `next` parameter in the error handler is required by the framework,
-  // not dead code. Both apps have one.
+  // not dead code.
   {
-    files: ["inventory-management-system/index.js", "classwork/index.js"],
+    files: ["inventory-management-system/index.js"],
     rules: {
       "no-unused-vars": ["error", { argsIgnorePattern: "^next$" }],
     },

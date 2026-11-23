@@ -7,14 +7,13 @@ A collection of small Node.js/Express practice projects. Each project is self-co
 | Folder | Stack | What it is | Port |
 | --- | --- | --- | --- |
 | [`inventory-management-system/`](./inventory-management-system) | Express 5, Mongoose 9, dotenv | Inventory API backed by MongoDB. CRUD over `/books` (`POST`, `GET`, `GET /:id`, `PUT /:id`, `DELETE /:id`). | `3000` (from `.env`) |
-| [`classwork/`](./classwork) | Express 5 | Product API over an in-memory array of 8 products. No database. | `3000` |
 | [`node_learning/`](./node_learning) | Express 5 | Minimal "Hello, World!" server. | `5000` |
 
-> All three default to port `3000` except `node_learning/`, so only one of the `3000` projects can run at a time. Set `PORT` to run them side by side.
+> The two projects use different ports (`3000` and `5000`), so they can run at the same time.
 
 ## Linting (all projects)
 
-ESLint is installed **once at the repository root** and checks all three projects. The root `package.json` is tooling only: it has no runtime dependencies and does not start any app.
+ESLint is installed **once at the repository root** and checks every project in the repository. The root `package.json` is tooling only: it has no runtime dependencies and does not start any app.
 
 ```bash
 npm install        # once, at the repo root
@@ -136,35 +135,6 @@ Responses are always JSON:
 | `npm run dev` | `nodemon app.js` | Run with auto-restart |
 | `npm test` | `node --test` | Node's built-in test runner (no tests yet) |
 | `npm run type-check` | `node --check` on `app.js`, `index.js`, `routes/books.routes.js`, `models/book.model.js` | Syntax check only |
-
-## Classwork product API
-
-```bash
-cd classwork
-npm install
-npm run dev     # nodemon, restarts on file changes
-npm start       # plain node, no auto-restart
-```
-
-`nodemon` is a **devDependency** of this project only (the inventory app has its own). `npm test` is still the npm placeholder that exits with an error — there are no tests here.
-
-The port is `process.env.PORT ?? 3000`. Set `PORT` to run this alongside another app on `3000`:
-
-```powershell
-$env:PORT=3001; npm run dev
-```
-
-| Method | Path | Description |
-| --- | --- | --- |
-| `GET` | `/products/high-ratings?rating=3` | Products with `rating` above the given value. Defaults to `3` when the param is omitted or empty; a non-numeric value returns `400`. |
-| `GET` | `/product/:id` | Single product by id (`404` if unknown or not an integer) |
-| `PATCH` | `/product/:id` | Updates `stock` only. `200` with the updated product, `404` for an unknown id, `400` if `stock` is missing or not a number. |
-| `POST` | `/add-product` | Adds a product. Requires a non-empty `name` and numeric `price` (`400` otherwise), optional numeric `stock`. Assigns the next `id` and returns `201` with the created product. |
-| any | anything else | JSON `404` |
-
-Every response is JSON, including malformed request bodies (`400 {"message":"Invalid JSON body"}`). Data lives in memory, so it resets on every restart — and `PATCH`/`POST` changes are lost with it.
-
-> The JSON `404` handler must stay **last** in `index.js`. It used to sit above `PATCH /product/:id` and `POST /add-product`, which made both routes unreachable (`404` on every call).
 
 ## Hello World server
 
