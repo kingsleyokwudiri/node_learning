@@ -31,7 +31,7 @@ export default [
   // unused `next` parameter in the error handler is required by the framework,
   // not dead code.
   {
-    files: ["inventory-management-system/index.js"],
+    files: ["inventory-management-system/index.js", "node_learning/index.js"],
     rules: {
       "no-unused-vars": ["error", { argsIgnorePattern: "^next$" }],
     },

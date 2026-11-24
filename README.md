@@ -7,9 +7,9 @@ A collection of small Node.js/Express practice projects. Each project is self-co
 | Folder | Stack | What it is | Port |
 | --- | --- | --- | --- |
 | [`inventory-management-system/`](./inventory-management-system) | Express 5, Mongoose 9, dotenv | Inventory API backed by MongoDB. CRUD over `/books` (`POST`, `GET`, `GET /:id`, `PUT /:id`, `DELETE /:id`). | `3000` (from `.env`) |
-| [`node_learning/`](./node_learning) | Express 5 | Minimal "Hello, World!" server. | `5000` |
+| [`node_learning/`](./node_learning) | Express 5 | In-memory Books API with a client walkthrough script. | `3000` (override with `PORT`) |
 
-> The two projects use different ports (`3000` and `5000`), so they can run at the same time.
+> Both projects default to port `3000`, so run one at a time. To run both, give one a different port, for example `PORT=3001 npm start` in `node_learning/` (PowerShell: `$env:PORT=3001; npm start`).
 
 ## Linting (all projects)
 
@@ -136,15 +136,65 @@ Responses are always JSON:
 | `npm test` | `node --test` | Node's built-in test runner (no tests yet) |
 | `npm run type-check` | `node --check` on `app.js`, `index.js`, `routes/books.routes.js`, `models/book.model.js` | Syntax check only |
 
-## Hello World server
+## Books API (`node_learning`)
+
+An in-memory Express app: the books live in a JavaScript array, so restarting the server resets them. There is no database and no `.env`.
 
 ```bash
 cd node_learning
 npm install
-node index.js
+npm start          # http://localhost:3000
+npm run client     # in a second terminal: exercises every route, including a 404
 ```
 
-`GET http://localhost:5000/` returns `Hello, World!`.
+`PORT` overrides the default `3000`. `npm run dev` uses `node --watch` (no extra dependency) and restarts on file changes.
+
+### Endpoints
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/` | `{"message":"Hello, World!"}` |
+| `GET` | `/books` | Returns every book. `?author=Name` filters by author (case-insensitive, exact name). |
+| `GET` | `/books/:id` | Returns one book, or `404 {"message":"Book not found"}`. |
+| `GET` | `/books/:id/describe` | `{"id":1,"description":"The Pragmatic Programmer by Hunt & Thomas (1999)"}` using `Book.describe()`. |
+| `POST` | `/books` | Creates a book. Requires non-empty `title` and `author`; `year` is optional and must be an integer. Returns `201` with the new book, or `400 {"message":"Validation failed","errors":{...}}`. |
+| `PATCH` | `/books/:id` | Updates only the fields sent (`title`, `author`, `year`). Returns the updated book, `400` when a sent field is invalid or no fields were sent, or `404` for an unknown id. |
+| `DELETE` | `/books/:id` | Deletes the book and returns `204` with no body, or `404` for an unknown id. |
+
+Unknown paths and unsupported methods return `404 {"message":"Route not found"}`. A malformed JSON body returns `400 {"message":"Invalid JSON body"}`. Unexpected errors return `500 {"message":"Internal server error"}`.
+
+The `Book` class in `book.js` holds `id`, `title`, `author` and `year`. Its `describe()` method returns `"<title> by <author> (<year>)"`, or omits the year when none was given. The four seeded books are defined in `index.js`; new books get the next numeric id.
+
+`client.js` is a manual end-to-end walkthrough, not an automated test suite. Its `request()` helper reads the response as text and parses JSON only when the body is non-empty, so `DELETE`'s empty `204` returns `{ status: 204, data: null }` instead of crashing.
+
+Example calls:
+
+```bash
+curl http://localhost:3000/
+curl http://localhost:3000/books
+curl "http://localhost:3000/books?author=Robert%20C.%20Martin"
+curl http://localhost:3000/books/1
+curl http://localhost:3000/books/1/describe
+
+curl -X POST http://localhost:3000/books \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Refactoring","author":"Martin Fowler","year":1999}'
+
+curl -X PATCH http://localhost:3000/books/5 \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Refactoring (2nd Edition)"}'
+
+curl -X DELETE http://localhost:3000/books/5
+```
+
+### Scripts
+
+| Script | Command | Purpose |
+| --- | --- | --- |
+| `npm start` | `node index.js` | Run the server |
+| `npm run dev` | `node --watch index.js` | Restart on file changes |
+| `npm run client` | `node client.js` | Run the walkthrough against a running server |
+| `npm test` | `node --test` | Node's built-in test runner (no test files yet) |
 
 ## Notes
 
