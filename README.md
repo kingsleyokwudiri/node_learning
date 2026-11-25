@@ -8,8 +8,9 @@ A collection of small Node.js/Express practice projects. Each project is self-co
 | --- | --- | --- | --- |
 | [`inventory-management-system/`](./inventory-management-system) | Express 5, Mongoose 9, dotenv | Inventory API backed by MongoDB. CRUD over `/books` (`POST`, `GET`, `GET /:id`, `PUT /:id`, `DELETE /:id`). | `3000` (from `.env`) |
 | [`node_learning/`](./node_learning) | Express 5 | In-memory Books API with a client walkthrough script. | `3000` (override with `PORT`) |
+| [`db-api/`](./db-api) | Express 5, pg, dotenv | Books API backed by PostgreSQL, with a client walkthrough that also checks data survives a restart. | `3000` (from `.env`) |
 
-> Both projects default to port `3000`, so run one at a time. To run both, give one a different port, for example `PORT=3001 npm start` in `node_learning/` (PowerShell: `$env:PORT=3001; npm start`).
+> All three projects default to port `3000`, so run one at a time. To run two, give one a different port, for example `PORT=3001 npm start` in `node_learning/` (PowerShell: `$env:PORT=3001; npm start`).
 
 ## Linting (all projects)
 
@@ -195,6 +196,85 @@ curl -X DELETE http://localhost:3000/books/5
 | `npm run dev` | `node --watch index.js` | Restart on file changes |
 | `npm run client` | `node client.js` | Run the walkthrough against a running server |
 | `npm test` | `node --test` | Node's built-in test runner (no test files yet) |
+
+## Books API with PostgreSQL (`db-api`)
+
+The PostgreSQL counterpart to `node_learning/`: same five routes over a `books` table, and the data actually survives a restart. Two files plus a schema:
+
+| File | Holds |
+| --- | --- |
+| `server.js` | The Express app, every route, the JSON `404` handler and the error handler |
+| `db.js` | dotenv, the `DATABASE_URL` check, the `pg` `Pool` and a `query(text, params)` helper |
+| `client.js` | PASS/FAIL walkthrough (and the `persistence` restart check) |
+| `schema.sql` | The `books` table and three seed rows |
+
+```bash
+cd db-api
+npm install
+cp .env.example .env                # then set DATABASE_URL
+psql "$DATABASE_URL" -f schema.sql  # once: creates and seeds the table
+npm start                           # http://localhost:3000
+npm run client                      # in a second terminal
+```
+
+### Environment
+
+| Variable | Required | Example |
+| --- | --- | --- |
+| `DATABASE_URL` | yes | `postgres://postgres:password@localhost:5432/db_name` |
+| `PORT` | no | `3000` (the default when unset) |
+
+The app exits at startup with a clear message if `DATABASE_URL` is missing. The database itself must already exist — `schema.sql` creates the `books` table, not the database. `schema.sql` is not idempotent: running it twice fails on `CREATE TABLE books`.
+
+### Endpoints
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/books` | Returns every book, ordered by `id`. |
+| `GET` | `/books/:id` | Returns one book, `404 {"message":"Book not found"}` for a missing id. |
+| `POST` | `/books` | Creates a book from `title` and `author`. Returns `201` with the stored row (`RETURNING *`), or `400 {"message":"Validation failed","errors":{...}}`. |
+| `PATCH` | `/books/:id` | Updates only the fields sent (`title`, `author`). Returns the updated row, `400 {"message":"No fields to update"}` when neither is sent, or `404` for a missing id. |
+| `DELETE` | `/books/:id` | Deletes the book and returns `204` with no body, or `404` when no row matched (`rowCount` is 0). |
+
+An id that is not a positive integer returns `400 {"message":"Invalid book id"}`. Unknown paths and methods return `404 {"message":"Route not found"}`. A malformed JSON body returns `400 {"message":"Invalid JSON body"}`. Unexpected errors are logged and return `500 {"message":"Internal server error"}`.
+
+Example calls:
+
+```bash
+curl http://localhost:3000/books
+curl http://localhost:3000/books/1
+
+curl -X POST http://localhost:3000/books \
+  -H "Content-Type: application/json" \
+  -d '{"title":"The Pragmatic Programmer","author":"Hunt & Thomas"}'
+
+curl -X PATCH http://localhost:3000/books/4 \
+  -H "Content-Type: application/json" \
+  -d '{"author":"Andrew Hunt and David Thomas"}'
+
+curl -X DELETE http://localhost:3000/books/4
+```
+
+### Proving the data is in the database
+
+`npm run client` walks through every route, including the error cases, then leaves one row titled `Persisted Book` behind. Restart the server and run:
+
+```bash
+npm run client:persistence
+```
+
+If it prints `PASS "Persisted Book" is still in Postgres after the restart`, the row came back from PostgreSQL rather than from memory. Delete it with `DELETE /books/<id>` if you want a clean table. A later `npm run client` clears any leftover `Persisted Book` rows first.
+
+### Scripts
+
+| Script | Command | Purpose |
+| --- | --- | --- |
+| `npm start` | `node server.js` | Run the server |
+| `npm run dev` | `nodemon server.js` | Restart on file changes |
+| `npm run client` | `node client.js` | Full walkthrough against a running server |
+| `npm run client:persistence` | `node client.js persistence` | Check the row survived a restart |
+| `npm test` | `node --test` | Node's built-in test runner (no test files yet) |
+| `npm run type-check` | `node --check` on `server.js`, `db.js`, `client.js` | Syntax check only |
 
 ## Notes
 

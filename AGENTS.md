@@ -4,18 +4,20 @@ Guidance for AI agents working in this repository.
 
 ## Project Overview
 
-The repository holds two independent Express 5 apps. `inventory-management-system/` is a MongoDB-backed inventory API; `node_learning/` is a small in-memory Books API used for practice.
+The repository holds three independent Express 5 apps. `inventory-management-system/` is a MongoDB-backed inventory API; `node_learning/` is a small in-memory Books API used for practice; `db-api/` is a PostgreSQL-backed Books API, also for practice.
 
 The inventory app: `app.js` is the entry point (loads `.env`, validates `MONGODB_URI`, requires `./index`, starts listening, connects to MongoDB). `index.js` builds and exports the Express app: it applies `express.json()`, mounts `booksRouter` at `/books`, and owns the JSON `404` handler and the error handler. The book handlers live in `routes/books.routes.js` as an `express.Router()`, and the `Book` schema/model lives in `models/book.model.js` — the model had to leave `index.js` because a router requiring `index.js` for it would be a circular require. Routes: `POST /books` creates a document, `GET /books` returns every book, `GET /books/:id` returns one book, `PUT /books/:id` updates one, `DELETE /books/:id` deletes one. The `Book` model requires `title`, `author` and `countInStock`. Responses are JSON: validation failures return `400`, unknown routes return a JSON `404`, and unexpected errors return `500` without leaking stack traces. There is no controller layer yet — add one under `controllers/` if the handlers grow past CRUD.
 
 The `node_learning` app is deliberately simpler: `index.js` builds the app, holds the in-memory `books` array, and defines every route; `book.js` exports the `Book` class (`id`, `title`, `author`, `year`) with `describe()`; `client.js` is an end-to-end walkthrough that calls the API on `http://localhost:3000` and prints PASS/FAIL lines. Routes are `GET /`, `GET /books` (with `?author=` filtering), `GET /books/:id`, `GET /books/:id/describe`, `POST /books`, `PATCH /books/:id` and `DELETE /books/:id`; unknown routes get a JSON `404`. `index.js` exports the app and only calls `app.listen` when run directly, so tests can require it without opening a port. There is no database, no `.env`, and no dependency beyond Express.
 
+The `db-api` app is the PostgreSQL counterpart, kept as small as possible: `db.js` loads `.env`, checks `DATABASE_URL`, and exports a `pg` `Pool` plus a `query(text, params)` helper; `server.js` holds every route and the error handler; `client.js` is a PASS/FAIL walkthrough that also checks the data survived a restart (`npm run client:persistence`). Routes are `GET /books`, `GET /books/:id`, `POST /books`, `PATCH /books/:id` and `DELETE /books/:id` — there is no `PUT` and no `/describe`, and the table only has `id`, `title` and `author`. `schema.sql` creates the table and seeds three rows; it is applied by hand and is not run by the app.
+
 ## Stack
 
-- Runtime: Node.js 24 (global `fetch` is used by `node_learning/client.js`)
+- Runtime: Node.js 24 (global `fetch` is used by the `client.js` walkthroughs)
 - Framework: Express 5
-- Database: MongoDB via Mongoose 9 (`inventory-management-system/` only; `node_learning/` keeps books in memory)
-- Configuration: `dotenv` (`inventory-management-system/` only). `node_learning/` reads `PORT` from the environment with a `3000` default.
+- Database: MongoDB via Mongoose 9 (`inventory-management-system/`), PostgreSQL via `pg` 8 (`db-api/`); `node_learning/` keeps books in memory
+- Configuration: `dotenv` (`inventory-management-system/` and `db-api/`). `node_learning/` reads `PORT` from the environment with a `3000` default.
 - Module system: CommonJS (`require` / `module.exports`) — `package.json` sets `"type": "commonjs"`
 - Language: plain JavaScript, no TypeScript or build step
 - Linting: ESLint 10 (flat config), installed once in the **root** `package.json` and shared by every project
@@ -54,6 +56,26 @@ npm run dev        # node --watch index.js, no nodemon dependency
 - The catch-all returns `{"message":"Route not found"}` for unknown paths **and** unsupported methods. The error handler turns a malformed JSON body into `400 {"message":"Invalid JSON body"}` and returns `500` without details for anything else.
 - `client.js` is a manual walkthrough, not part of `node --test`. It needs the server running. Its `request()` helper reads the body as text and parses JSON only when the text is non-empty, so `DELETE`'s `204` comes back as `{ status: 204, data: null }` instead of throwing on an empty body.
 
+## Running the Postgres Books API (`db-api`)
+
+```bash
+cd db-api
+npm install
+cp .env.example .env                # then set DATABASE_URL (and PORT if 3000 is taken)
+psql "$DATABASE_URL" -f schema.sql  # once: creates and seeds the books table
+npm start                           # or: npm run dev (nodemon)
+npm run client                      # in a second terminal: exercises every route
+```
+
+- `.env` holds `DATABASE_URL` and `PORT`. `db.js` loads it with `path.join(__dirname, ".env")`, so `node server.js` works from any working directory. `server.js` reads `PORT` after `require("./db")`, which is what makes the `.env` value visible there.
+- `db.js` exits at startup with a clear message when `DATABASE_URL` is unset. There is no separate `app.js`: `server.js` builds the app, listens behind `if (require.main === module)`, and ends with `module.exports = app`, so a test can require it without opening a port.
+- The schema is `books (id SERIAL PRIMARY KEY, title TEXT NOT NULL, author TEXT NOT NULL)` — no `countInStock` and no `year`. Nothing from the other two apps' shapes carries over.
+- `schema.sql` is applied by hand and is not idempotent: `CREATE TABLE` fails if the table already exists and the `INSERT` has no conflict guard. Treat it as a one-time seed, not a migration.
+- The practice database is `new_db` on the local PostgreSQL 18 Windows service (`postgresql-x64-18`) at `127.0.0.1:5432`. `psql` is not on `PATH` on this machine, so verify the table with a `pg` query rather than assuming the CLI exists.
+- Handlers are `async` and do not wrap themselves in `try`/`catch`: Express 5 forwards a rejected promise to the error middleware, which is the single place a database failure becomes a `500`.
+- Every query is parameterized (`$1`, `$2`). `PATCH` builds its `SET` list from the fixed `FIELDS` array, never from request-body keys, so field names cannot be injected.
+- `client.js` runs the full walkthrough, then leaves a row titled `Persisted Book` behind and prints its id. Restart the server and run `npm run client:persistence` to prove the row is in Postgres rather than in memory. A later `npm run client` deletes leftover `Persisted Book` rows before creating a new one, so repeated runs stay tidy.
+
 ## Repository Layout
 
 ```
@@ -74,7 +96,16 @@ node_learning/    # In-memory Books API on port 3000
   book.js         # Book class (id, title, author, year) with describe()
   client.js       # fetch-based request helper and PASS/FAIL walkthrough
   package.json    # Dependencies and scripts (start, dev, client, test)
+db-api/           # PostgreSQL Books API on port 3000
+  server.js       # Express app, all five routes, JSON 404, error handler, listen guard
+  db.js           # dotenv, DATABASE_URL check, pg Pool + query(text, params)
+  client.js       # PASS/FAIL walkthrough plus the `persistence` restart check
+  schema.sql      # books table + three seed rows (applied by hand)
+  package.json    # Dependencies and scripts (start, dev, client, client:persistence, test, type-check)
+  .env.example    # Template for DATABASE_URL and PORT
 ```
+
+The `db-api` app keeps every route in `server.js` and the database plumbing in `db.js` — no `routes/` folder and no controller layer, matching its practice-app scope. Do not add empty placeholder files there either.
 
 The inventory app lives in `inventory-management-system/`. `index.js` builds the app and owns the middleware order; book request handling lives in `routes/books.routes.js` and the schema in `models/book.model.js`. Process-level concerns (env, listening, DB connection) stay in `app.js`; `index.js` ends with `module.exports = app` and must never call `app.listen` or `mongoose.connect`. Requiring `index.js` alone therefore builds the app without opening a port, which is what tests should use. `package.json` points `main` and the `start`/`dev` scripts at `app.js`, so running `node index.js` only builds the app and exits — it does not serve. Add new folders only when the code justifies them (`controllers/` is the next candidate); do not create empty placeholder files.
 
@@ -93,36 +124,41 @@ npm run lint:fix   # auto-fix
 - Config lives in the root `eslint.config.mjs` (ESLint 10 is flat-config only; `.eslintrc*` and `.eslintignore` are no longer supported).
 - The config file is ESM while every project's source is CommonJS. That is expected: the config uses `import` / `export default`, and `languageOptions.sourceType` is `"commonjs"` for `**/*.js`.
 - Rules: `js.configs.recommended` from `@eslint/js`, plus `globals.node`.
-- `no-unused-vars` is configured with `argsIgnorePattern: "^next$"` **only for the two app entry points**, `inventory-management-system/index.js` and `node_learning/index.js`, because Express recognises error handlers by arity and the unused `next` parameter is required. Do not "fix" that parameter by deleting it.
+- `no-unused-vars` is configured with `argsIgnorePattern: "^next$"` **only for the app entry points that own an error handler** — `inventory-management-system/index.js`, `node_learning/index.js` and `db-api/server.js` — because Express recognises error handlers by arity and the unused `next` parameter is required. Do not "fix" that parameter by deleting it.
 - The VS Code ESLint extension picks this up automatically because the root has `node_modules/eslint`. If a file shows no squiggles, open the repo root as the workspace folder.
 
 ## Conventions
 
-- In `inventory-management-system/`, routes live on an `express.Router()` in `routes/books.routes.js`, mounted once in `index.js` with `app.use("/books", booksRouter)`. Declare paths relative to the mount point (`router.get("/:id")`, not `router.get("/books/:id")`), and register new routers in `index.js` **above** the 404 handler. In `node_learning/`, keep the routes directly in `index.js` on `app`; that app is intentionally flat.
+- In `inventory-management-system/`, routes live on an `express.Router()` in `routes/books.routes.js`, mounted once in `index.js` with `app.use("/books", booksRouter)`. Declare paths relative to the mount point (`router.get("/:id")`, not `router.get("/books/:id")`), and register new routers in `index.js` **above** the 404 handler. In `node_learning/`, keep the routes directly in `index.js` on `app`; that app is intentionally flat. In `db-api/`, keep routes in `server.js` and SQL in the handlers — the only extra file is `db.js` for the pool.
 - Use `const`/`let`, double quotes, and semicolons to match existing code.
-- Keep port and connection settings configurable when touched — do not add more hardcoded values. `node_learning` uses `process.env.PORT || 3000`; do not replace it with a bare `3000`.
-- Keep `dependencies` runtime-only and put dev tooling in `devDependencies`. `nodemon` is a devDependency in `inventory-management-system/`, so `npm install --omit=dev` installs only what serving needs. Installing a watcher or linter as a regular dependency is a mistake to fix, not copy.
-- Linting is ESLint (see **Linting** above): run `npm run lint` from the repo root before considering a change done. `npm run type-check` (inside `inventory-management-system/`) still only performs a JavaScript syntax check (`node --check` on `app.js`, `index.js`, `routes/books.routes.js` and `models/book.model.js`) because there is no TypeScript in the project. Add any new source file to that script. `node_learning/` has no type-check script; run `node --check` on `index.js`, `book.js` and `client.js` when touching them. Match the surrounding style rather than reformatting files.
-- `node_learning/` has only Express as a dependency. `client.js` uses the global `fetch` built into Node, so do not add an HTTP client package for it.
+- Keep port and connection settings configurable when touched — do not add more hardcoded values. `node_learning` and `db-api` use `process.env.PORT || 3000`; do not replace it with a bare `3000`.
+- Keep `dependencies` runtime-only and put dev tooling in `devDependencies`. `nodemon` is a devDependency in `inventory-management-system/` and `db-api/`, so `npm install --omit=dev` installs only what serving needs. Installing a watcher or linter as a regular dependency is a mistake to fix, not copy.
+- Linting is ESLint (see **Linting** above): run `npm run lint` from the repo root before considering a change done. `npm run type-check` (inside `inventory-management-system/` and `db-api/`) only performs a JavaScript syntax check (`node --check`) because there is no TypeScript in the project. Add any new source file to that script. `node_learning/` has no type-check script; run `node --check` on `index.js`, `book.js` and `client.js` when touching them. Match the surrounding style rather than reformatting files.
+- `node_learning/` has only Express as a dependency. `client.js` uses the global `fetch` built into Node, so do not add an HTTP client package for it. `db-api/` needs `pg` and `dotenv` as well, and nothing else.
 - Never commit `.env`; add new variables to `.env.example` with placeholder values.
 - **Write commit messages in plain words.** An imperative subject like `feat(books): ...` or `docs: ...` plus a body that says why, in everyday language rather than jargon or long technical explanations — those belong in `README.md` / `AGENTS.md`.
 
 ## Testing
 
-Tests run with Node's built-in test runner (`node --test`). Neither app has test files yet, so `npm test` reports zero tests and passes (`node_learning/package.json` also maps `test` to `node --test`). Add tests as `*.test.js` or under a `test/` directory. In `inventory-management-system/`, a test can `require("./index")` to exercise routes without opening a port or connecting to MongoDB, since only `app.js` does those. In `node_learning/`, `require("./index")` is also safe because `app.listen` is behind `require.main === module`; its `books` array is module-level state, so a test that mutates it affects later tests in the same process.
+Tests run with Node's built-in test runner (`node --test`). No app has test files yet, so `npm test` reports zero tests and passes (`node_learning` and `db-api` also map `test` to `node --test`). Add tests as `*.test.js` or under a `test/` directory. In `inventory-management-system/`, a test can `require("./index")` to exercise routes without opening a port or connecting to MongoDB, since only `app.js` does those. In `node_learning/`, `require("./index")` is also safe because `app.listen` is behind `require.main === module`; its `books` array is module-level state, so a test that mutates it affects later tests in the same process. In `db-api/`, `require("./server")` builds the app but also creates the `pg` pool; the pool connects lazily, so a route test needs `DATABASE_URL` and a reachable database, and should `await pool.end()` afterwards.
 
-`node_learning/client.js` is an end-to-end walkthrough, not a test file, and `node --test` does not pick it up. It needs the server running on port 3000.
+`node_learning/client.js` and `db-api/client.js` are end-to-end walkthroughs, not test files, and `node --test` does not pick them up. They need their server running on port 3000. The `db-api` one also has a `persistence` mode (`npm run client:persistence`): run it after restarting the server to prove the rows are coming from Postgres.
 
 ## Known Issues and Cautions
 
-- **Credentials are loaded from `MONGODB_URI`** in `.env` (gitignored). Never hardcode connection strings or commit `.env`. `.env.example` documents the required variables with placeholders.
+- **Credentials are loaded from `.env`** (gitignored): `MONGODB_URI` in `inventory-management-system/`, `DATABASE_URL` in `db-api/`. Never hardcode connection strings or commit `.env`. Both `.env.example` files document the required variables with placeholders. Log the connection *host* at most, never the full string.
 - `mongoose.connect(...)` is called after `app.listen(...)` and is not awaited before serving traffic. Keep this ordering in mind: handlers can run before the database is ready.
 - **`Book` has three required fields**, `title` (`String`), `author` (`String`) and `countInStock` (`Number`). Mongoose strict mode drops unknown paths, so extra keys in the request body are not stored. Add fields to `bookSchema` (in `models/book.model.js`) rather than relying on arbitrary body keys. The field names are still being iterated on, so update this list whenever `bookSchema` changes.
 - Each book handler wraps its own `try`/`catch` and returns `400` with `error.message`. The `index.js` error middleware is the second line of defence for anything a handler does not catch: Express 5 forwards rejected promises from async handlers to it. Anything thrown outside a request (e.g. in `mongoose.connect`) is not covered.
 - Inside `inventory-management-system/index.js`, the error middleware must stay **after** the router mount and keep its four-argument signature `(error, req, res, next)`; Express only recognises error handlers by arity. The JSON `404` handler must stay after the router mount too, and `module.exports = app` must stay last. A router registered below the 404 handler is unreachable. `node_learning/index.js` follows the same order and also exports the app last.
 - Registered routes in `inventory-management-system/` are `POST /books`, `GET /books`, `GET /books/:id`, `PUT /books/:id` and `DELETE /books/:id`; there is no `PATCH` there. Unknown paths and methods return `{"message":"Route not found"}` with `404`; a Postman request with the wrong method therefore looks like a missing route. `node_learning/` has its own, different route set (`GET /`, `GET /books`, `GET /books/:id`, `GET /books/:id/describe`, `POST /books`, `PATCH /books/:id`, `DELETE /books/:id`).
 - **In the inventory app, no book route returns `404`.** A valid ObjectId with no matching book produces `400` with `{"message":"Book not found"}` from `GET`, `PUT` and `DELETE`. An id that is not a valid ObjectId throws a `CastError`, which each handler's own `catch` turns into a `400`. Returning `404` for a missing document is the usual REST choice and would be a behaviour change — decide deliberately, do not "fix" it as part of an unrelated edit. `node_learning/` already uses the usual choice: an unknown numeric id returns `404 {"message":"Book not found"}`. Do not copy one app's status codes into the other.
-- **Both apps default to port `3000`.** Starting the second one fails with `EADDRINUSE`; give one a different `PORT`. Because either app can own `3000`, a stale process can answer with the wrong app's routes — check `Get-NetTCPConnection -LocalPort 3000 -State Listen` and the process command line before debugging a surprising `404`.
+- **All three apps default to port `3000`.** Starting a second one fails with `EADDRINUSE`; give one a different `PORT`. Because any of them can own `3000`, a stale process can answer with the wrong app's routes — check `Get-NetTCPConnection -LocalPort 3000 -State Listen` and the process command line before debugging a surprising `404`.
+- **`db-api` needs its table before it can serve.** `schema.sql` is applied by hand with `psql`; the app never runs it. If the table is missing, every route fails and the error middleware returns `500 {"message":"Internal server error"}`. A wrong `DATABASE_URL` or a stopped PostgreSQL service looks the same, because the pool connects lazily on the first query rather than at startup.
+- **`db-api` status codes are the REST-standard ones**, unlike the Mongo app: a non-integer id returns `400 {"message":"Invalid book id"}`, and a real id with no row returns `404 {"message":"Book not found"}` from `GET`, `PATCH` and `DELETE`. `DELETE` decides with `rowCount`. Do not copy inventory's `400`-for-missing behaviour into it, or the reverse.
+- **`db-api` `PATCH` only understands `title` and `author`.** Other keys are ignored, and a body with neither returns `400 {"message":"No fields to update"}`. Empty or whitespace strings are rejected with the same `{"message":"Validation failed","errors":{...}}` shape as `POST`.
+- **`db-api` ids come from a Postgres sequence.** They keep increasing after deletes and are never reused, so the three seed rows are usually `1`–`3` but a later row can jump. Do not assume `MAX(id) + 1` in code or tests.
+- **`db-api` data is real and persistent.** `new_db` survives restarts, and the walkthrough deliberately leaves one row titled `Persisted Book` so the restart check has something to find. Delete it through `DELETE /books/:id` if you want a clean table; do not drop the table to tidy up.
 - **`node_learning` keeps its books in memory.** Restarting the server restores the four seeded books and resets the id counter. New books get numeric ids (`nextId++`), so ids are not UUIDs and are not stable across restarts.
 - **`node_learning` validation rules:** `POST /books` requires non-empty string `title` and `author`; `year` is optional but must be an integer. `PATCH /books/:id` only understands `title`, `author` and `year`, ignores other keys, and returns `400 {"message":"No fields to update"}` when none of those are sent. Unknown fields on `POST` are dropped.
 - **`GET /books?author=` is an exact, case-insensitive match** on the whole author name, not a substring search. An empty value returns `400`, and repeated `author` parameters (which arrive as an array) also return `400`. Do not change it to a fuzzy search without deciding that deliberately.
@@ -137,13 +173,13 @@ Tests run with Node's built-in test runner (`node --test`). Neither app has test
 - **Credentials & Secrets:** Never look at, expose, or log database passwords, connection strings, or sensitive credentials without explicit permission.
 - **Git Commits:** Do not include co-authors in git commit messages or trailers (e.g., no `Co-authored-by:` lines). Use plain words, not jargon — see **Conventions**.
 - **Documentation in every commit (mandatory):** Every commit must review and update **both** `README.md` and this `AGENTS.md` so they match the code being committed. A change to routes, endpoints, request/response shapes, scripts, ports, environment variables, dependencies, project structure, or known issues is never complete until both files say so. If a file genuinely needs no change, state that explicitly in the commit message or hand-off. Do not leave documentation updates for a later commit.
-- **Code Integrity:** Always ensure `npm run type-check` (in `inventory-management-system/`) or `node --check` (in `node_learning/`) and tests pass before completing a task.
+- **Code Integrity:** Always ensure `npm run type-check` (in `inventory-management-system/` and `db-api/`) or `node --check` (in `node_learning/`) and tests pass before completing a task.
 - **Dependencies:** Do not introduce new third-party packages without explicit permission.
 
 ## Before Finishing Work
 
 - Re-read `README.md` and `AGENTS.md` and update both to reflect the work being committed (see **Documentation in every commit** above). `README.md` is the user-facing description of setup and endpoints; `AGENTS.md` is the agent-facing record of state, conventions, and pitfalls. Keep them consistent with each other.
 - Run `npm run lint` from the repo root and resolve new reports (or explain why a rule is intentionally disabled).
-- Run the server and confirm it starts if you changed startup or routing code. For `node_learning`, also run `npm run client` against it and confirm every check passes.
+- Run the server and confirm it starts if you changed startup or routing code. For `node_learning`, also run `npm run client` against it and confirm every check passes. For `db-api`, run `npm run client`, restart the server, then run `npm run client:persistence`.
 - Remove debugging `console.log` output that is not intentional.
-- Do not commit secrets or the MongoDB connection string.
+- Do not commit secrets, the MongoDB connection string, or the Postgres connection string.
