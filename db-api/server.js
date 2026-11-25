@@ -34,7 +34,9 @@ function validateBookFields(body, { partial }) {
 }
 
 app.get("/books", async (req, res) => {
-  const { rows } = await query("select id, title, author from books order by id");
+  const { rows } = await query(
+    "select id, title, author from books order by id",
+  );
   res.json(rows);
 });
 
@@ -45,7 +47,10 @@ app.get("/books/:id", async (req, res) => {
     return res.status(400).json({ message: "Invalid book id" });
   }
 
-  const { rows } = await query("select id, title, author from books where id = $1", [id]);
+  const { rows } = await query(
+    "select id, title, author from books where id = $1",
+    [id],
+  );
 
   if (rows.length === 0) {
     return res.status(404).json({ message: "Book not found" });

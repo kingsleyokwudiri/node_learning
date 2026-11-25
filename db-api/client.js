@@ -14,7 +14,9 @@ function check(label, condition, detail) {
     console.log(`PASS  ${label}`);
   } else {
     failed += 1;
-    console.error(`FAIL  ${label}${detail === undefined ? "" : `\n      ${detail}`}`);
+    console.error(
+      `FAIL  ${label}${detail === undefined ? "" : `\n      ${detail}`}`,
+    );
   }
 }
 
@@ -59,21 +61,42 @@ async function walkthrough() {
   const one = await request("GET", `/books/${first.id}`);
   check(
     "GET /books/:id returns one book",
-    one.status === 200 && one.data.id === first.id && one.data.title === first.title,
+    one.status === 200 &&
+      one.data.id === first.id &&
+      one.data.title === first.title,
     JSON.stringify(one),
   );
 
   const missing = await request("GET", "/books/999999");
-  check("GET /books/:id returns 404 for an unknown id", missing.status === 404, JSON.stringify(missing));
+  check(
+    "GET /books/:id returns 404 for an unknown id",
+    missing.status === 404,
+    JSON.stringify(missing),
+  );
 
   const badId = await request("GET", "/books/not-a-number");
-  check("GET /books/:id returns 400 for a non-integer id", badId.status === 400, JSON.stringify(badId));
+  check(
+    "GET /books/:id returns 400 for a non-integer id",
+    badId.status === 400,
+    JSON.stringify(badId),
+  );
 
   const noAuthor = await request("POST", "/books", { title: "No Author" });
-  check("POST /books rejects a missing author", noAuthor.status === 400, JSON.stringify(noAuthor));
+  check(
+    "POST /books rejects a missing author",
+    noAuthor.status === 400,
+    JSON.stringify(noAuthor),
+  );
 
-  const blankTitle = await request("POST", "/books", { title: "   ", author: "Someone" });
-  check("POST /books rejects a blank title", blankTitle.status === 400, JSON.stringify(blankTitle));
+  const blankTitle = await request("POST", "/books", {
+    title: "   ",
+    author: "Someone",
+  });
+  check(
+    "POST /books rejects a blank title",
+    blankTitle.status === 400,
+    JSON.stringify(blankTitle),
+  );
 
   const created = await request("POST", "/books", {
     title: "Refactoring",
@@ -108,13 +131,27 @@ async function walkthrough() {
     JSON.stringify(reread),
   );
 
-  const noFields = await request("PATCH", `/books/${createdId}`, { year: 1999 });
-  check("PATCH /books/:id rejects a body with no known fields", noFields.status === 400, JSON.stringify(noFields));
+  const noFields = await request("PATCH", `/books/${createdId}`, {
+    year: 1999,
+  });
+  check(
+    "PATCH /books/:id rejects a body with no known fields",
+    noFields.status === 400,
+    JSON.stringify(noFields),
+  );
 
-  const invalidField = await request("PATCH", `/books/${createdId}`, { title: "" });
-  check("PATCH /books/:id rejects an empty title", invalidField.status === 400, JSON.stringify(invalidField));
+  const invalidField = await request("PATCH", `/books/${createdId}`, {
+    title: "",
+  });
+  check(
+    "PATCH /books/:id rejects an empty title",
+    invalidField.status === 400,
+    JSON.stringify(invalidField),
+  );
 
-  const patchMissing = await request("PATCH", "/books/999999", { title: "Nothing" });
+  const patchMissing = await request("PATCH", "/books/999999", {
+    title: "Nothing",
+  });
   check(
     "PATCH /books/:id returns 404 for an unknown id",
     patchMissing.status === 404,
@@ -129,7 +166,11 @@ async function walkthrough() {
   );
 
   const gone = await request("GET", `/books/${createdId}`);
-  check("GET /books/:id returns 404 after delete", gone.status === 404, JSON.stringify(gone));
+  check(
+    "GET /books/:id returns 404 after delete",
+    gone.status === 404,
+    JSON.stringify(gone),
+  );
 
   const deleteAgain = await request("DELETE", `/books/${createdId}`);
   check(
@@ -139,7 +180,11 @@ async function walkthrough() {
   );
 
   const unknown = await request("GET", "/nope");
-  check("Unknown routes return a 404", unknown.status === 404, JSON.stringify(unknown));
+  check(
+    "Unknown routes return a 404",
+    unknown.status === 404,
+    JSON.stringify(unknown),
+  );
 
   // Leave one row behind so the restart check has something to find. Clear any
   // row left by an earlier run first, keeping repeated runs tidy.
@@ -170,7 +215,10 @@ async function checkPersistence() {
 
   const found =
     all.status === 200 && Array.isArray(all.data)
-      ? all.data.find((book) => book.title === PERSISTED_TITLE && book.author === "Chinua Achebe")
+      ? all.data.find(
+          (book) =>
+            book.title === PERSISTED_TITLE && book.author === "Chinua Achebe",
+        )
       : undefined;
 
   check(
@@ -186,7 +234,9 @@ const mode = process.argv[2] === "persistence" ? checkPersistence : walkthrough;
 
 mode()
   .catch((error) => {
-    console.error(`Could not finish against ${BASE_URL}. Is the server running?`);
+    console.error(
+      `Could not finish against ${BASE_URL}. Is the server running?`,
+    );
     console.error(error.message);
     process.exitCode = 1;
   })

@@ -6,7 +6,9 @@ const { Pool } = require("pg");
 require("dotenv").config({ path: path.join(__dirname, ".env"), quiet: true });
 
 if (!process.env.DATABASE_URL) {
-  console.error("DATABASE_URL is missing. Copy .env.example to .env and set it.");
+  console.error(
+    "DATABASE_URL is missing. Copy .env.example to .env and set it.",
+  );
   process.exit(1);
 }
 
