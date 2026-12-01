@@ -24,7 +24,7 @@ router.post(
       .withMessage("Stock count is required")
       .bail()
       .isInt({ min: 1, max: 255 })
-      .withMessage("Stock count must be a whole number between 1 and 255"),
+      .withMessage("Stock count must be between 1 and 255"),
     body("price")
       .notEmpty()
       .withMessage("Price is required")
@@ -93,19 +93,68 @@ router.delete("/:id", async (req, res) => {
   }
 });
 
-router.put("/:id", async (req, res) => {
-  try {
-    const { id } = req.params;
-    const updatedBook = await BookModel.findByIdAndUpdate(id, req.body, {
-      new: true,
-    });
-    if (!updatedBook) {
-      return res.status(400).json({ message: "Book not found" });
+// PUT replaces the whole document, so the same chains as POST apply here:
+// all four required fields must be present and valid. Limits mirror the
+// schema in models/book.model.js — change the schema, POST and PUT together.
+router.put(
+  "/:id",
+  [
+    param("id").isMongoId().withMessage("Invalid book ID"),
+    body("bookName")
+      .trim()
+      .notEmpty()
+      .withMessage("Book name is required")
+      .bail()
+      .isLength({ min: 5, max: 100 })
+      .withMessage("Book name must be between 5 and 100 characters"),
+    body("author").trim().notEmpty().withMessage("Author is required"),
+    body("countInStock")
+      .notEmpty()
+      .withMessage("Stock count is required")
+      .bail()
+      .isInt({ min: 1, max: 255 })
+      .withMessage("Stock count must be between 1 and 255"),
+    body("price")
+      .notEmpty()
+      .withMessage("Price is required")
+      .bail()
+      .isFloat({ min: 1, max: 10000 })
+      .withMessage("Price must be between 1 and 10000"),
+    body("image")
+      .optional({ values: "falsy" })
+      .trim()
+      .isURL({ protocols: ["http", "https"], require_protocol: true })
+      .withMessage("Image must be a valid http(s) URL"),
+  ],
+  async (req, res) => {
+    const result = validationResult(req);
+    if (!result.isEmpty()) {
+      return res.status(400).json({
+        message: "Validation failed",
+        errors: Object.fromEntries(
+          result.array().map((error) => [error.path, error.msg]),
+        ),
+      });
     }
-    res.status(200).json({ message: "Book updated successfully", updatedBook });
-  } catch (error) {
-    res.status(400).json({ message: error.message });
-  }
-});
+
+    try {
+      const { id } = req.params;
+      // runValidators keeps the schema limits as the second line of defence,
+      // since findByIdAndUpdate skips them by default.
+      const updatedBook = await BookModel.findByIdAndUpdate(id, req.body, {
+        returnDocument: "after",
+        runValidators: true,
+      });
+      if (!updatedBook) {
+        return res.status(400).json({ message: "Book not found" });
+      }
+      res
+        .status(200)
+        .json({ message: "Book updated successfully", updatedBook });
+    } catch (error) {
+      res.status(400).json({ message: error.message });
+    }
+  },
+);
 
 module.exports = router;

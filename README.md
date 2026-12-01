@@ -91,7 +91,7 @@ The database is created on the first write, and it is empty — nothing from Atl
 | `POST`   | `/books`     | Creates a book from the JSON request body. Requires `bookName` (5–100 characters), `author`, `countInStock` (1–255) and `price` (1–10000); `image` is optional and must be an http(s) URL. Returns `201` with the stored document. |
 | `GET`    | `/books`     | Returns every book.                                                                                                                                                                                                                |
 | `GET`    | `/books/:id` | Returns one book, or `400` with `{"message":"Book not found"}` when no book has that id.                                                                                                                                           |
-| `PUT`    | `/books/:id` | Updates a book with the JSON request body. Returns `200` with `{"message":"Book updated successfully","updatedBook":{...}}`.                                                                                                       |
+| `PUT`    | `/books/:id` | Replaces a book with the JSON request body. The same four fields and limits as `POST` are required; `image` is optional. Returns `200` with `{"message":"Book updated successfully","updatedBook":{...}}`.                     |
 | `DELETE` | `/books/:id` | Deletes a book. Returns `200` with `{"message":"Book deleted successfully"}`.                                                                                                                                                      |
 
 `GET`/`PUT`/`DELETE /books/:id` all live in `routes/books.routes.js`, mounted by `index.js` under `/books`.
@@ -108,7 +108,7 @@ curl -X POST http://localhost:3000/books \
 
 curl -X PUT http://localhost:3000/books/<ID> \
   -H "Content-Type: application/json" \
-  -d '{"countInStock":7}'
+  -d '{"bookName":"The Pragmatic Programmer","author":"Hunt & Thomas","countInStock":7,"price":39.95}'
 
 curl -X DELETE http://localhost:3000/books/<ID>
 ```
