@@ -1,4 +1,4 @@
-const { body, param } = require("express-validator");
+const { body, param, validationResult } = require("express-validator");
 
 // Field rules shared by POST /books and PUT /books/:id. The limits mirror the
 // schema in models/book.model.js, so change the schema and this list together.
@@ -30,14 +30,35 @@ const bookBodyValidation = [
     .withMessage("Image must be a valid http(s) URL"),
 ];
 
+// POST has no id and no existing document, so the body rules are the whole check.
+const createBookValidation = bookBodyValidation;
+
+// Shared id rule for the routes that address one book by :id.
+const idValidation = [param("id").isMongoId().withMessage("Invalid book ID")];
+
 // PUT replaces the whole document, so it needs every body rule above plus a
 // usable id in the path.
-const updateBookValidation = [
-  param("id").isMongoId().withMessage("Invalid book ID"),
-  ...bookBodyValidation,
-];
+const updateBookValidation = [...idValidation, ...bookBodyValidation];
+
+// Runs after either chain above and stops the request when it failed. The
+// response matches the Mongoose ValidationError branch in index.js.
+const handleValidationErrors = (req, res, next) => {
+  const result = validationResult(req);
+  if (result.isEmpty()) {
+    return next();
+  }
+
+  return res.status(400).json({
+    message: "Validation failed",
+    errors: Object.fromEntries(
+      result.array().map((error) => [error.path, error.msg]),
+    ),
+  });
+};
 
 module.exports = {
-  createBookValidation: bookBodyValidation,
+  createBookValidation,
   updateBookValidation,
+  handleValidationErrors,
+  idValidation,
 };

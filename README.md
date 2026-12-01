@@ -95,7 +95,7 @@ The database is created on the first write, and it is empty — nothing from Atl
 | `PUT`    | `/books/:id` | Replaces a book with the JSON request body. The same four fields and limits as `POST` are required; `image` is optional. Returns `200` with `{"message":"Book updated successfully","updatedBook":{...}}`.                     |
 | `DELETE` | `/books/:id` | Deletes a book. Returns `200` with `{"message":"Book deleted successfully"}`.                                                                                                                                                      |
 
-`GET`/`PUT`/`DELETE /books/:id` all live in `routes/books.routes.js`, mounted by `index.js` under `/books`. Both `POST` and `PUT` validate their body with the chains exported from `validators/book.validators.js`; `PUT` also checks that `:id` is a MongoDB ObjectId.
+`GET`/`PUT`/`DELETE /books/:id` all live in `routes/books.routes.js`, mounted by `index.js` under `/books`. Both `POST` and `PUT` validate their body with the chains exported from `validators/book.validators.js`, and every route with an `:id` checks that it is a MongoDB ObjectId; each route then hands the request to `handleValidationErrors` from the same file, which answers a failed request with the `400` shape above.
 
 Example:
 
@@ -121,7 +121,7 @@ Responses are always JSON:
 | `200`  | Books returned by `GET /books` or `GET /books/:id`; `PUT` and `DELETE` succeeded                                                                                                        |
 | `201`  | Book created; returns the stored document                                                                                                                                               |
 | `400`  | `bookName`, `author`, `countInStock` or `price` missing or out of range, or `image` is not an absolute http(s) URL (`{"message":"Validation failed","errors":{"<field>":"<message>"}}`) |
-| `400`  | `:id` is not a valid ObjectId: `PUT` returns `{"message":"Validation failed","errors":{"id":"Invalid book ID"}}`, while `GET` and `DELETE` return Mongoose's cast message        |
+| `400`  | `:id` is not a valid ObjectId (`GET`, `PUT` and `DELETE` return `{"message":"Validation failed","errors":{"id":"Invalid book ID"}}`)                                                   |
 | `400`  | `:id` is a valid ObjectId but no book matches (`{"message":"Book not found"}`)                                                                                                          |
 | `400`  | Request body is not valid JSON (`{"message":"Invalid JSON body"}`)                                                                                                                      |
 | `404`  | Unknown path or method (`{"message":"Route not found"}`)                                                                                                                                |
