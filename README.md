@@ -36,6 +36,7 @@ The main project. Requires a MongoDB connection string. `app.js` is the entry po
 | `app.js`                 | Process concerns only: dotenv, the `MONGODB_URI` check, `app.listen`, `mongoose.connect`                              |
 | `index.js`               | `express.json()`, mounts `booksRouter` at `/books`, the JSON `404` handler, the error handler, `module.exports = app` |
 | `routes/books.routes.js` | An `express.Router()` with the five book handlers                                                                     |
+| `validators/book.validators.js` | The `express-validator` chains shared by `POST /books` and `PUT /books/:id`                                    |
 | `models/book.model.js`   | `bookSchema` and the `Book` model                                                                                     |
 
 ```bash
@@ -94,7 +95,7 @@ The database is created on the first write, and it is empty — nothing from Atl
 | `PUT`    | `/books/:id` | Replaces a book with the JSON request body. The same four fields and limits as `POST` are required; `image` is optional. Returns `200` with `{"message":"Book updated successfully","updatedBook":{...}}`.                     |
 | `DELETE` | `/books/:id` | Deletes a book. Returns `200` with `{"message":"Book deleted successfully"}`.                                                                                                                                                      |
 
-`GET`/`PUT`/`DELETE /books/:id` all live in `routes/books.routes.js`, mounted by `index.js` under `/books`.
+`GET`/`PUT`/`DELETE /books/:id` all live in `routes/books.routes.js`, mounted by `index.js` under `/books`. Both `POST` and `PUT` validate their body with the chains exported from `validators/book.validators.js`; `PUT` also checks that `:id` is a MongoDB ObjectId.
 
 Example:
 
@@ -120,13 +121,13 @@ Responses are always JSON:
 | `200`  | Books returned by `GET /books` or `GET /books/:id`; `PUT` and `DELETE` succeeded                                                                                                        |
 | `201`  | Book created; returns the stored document                                                                                                                                               |
 | `400`  | `bookName`, `author`, `countInStock` or `price` missing or out of range, or `image` is not an absolute http(s) URL (`{"message":"Validation failed","errors":{"<field>":"<message>"}}`) |
+| `400`  | `:id` is not a valid ObjectId: `PUT` returns `{"message":"Validation failed","errors":{"id":"Invalid book ID"}}`, while `GET` and `DELETE` return Mongoose's cast message        |
 | `400`  | `:id` is a valid ObjectId but no book matches (`{"message":"Book not found"}`)                                                                                                          |
-| `400`  | `:id` is not a valid ObjectId, or a numeric field cannot be cast (`{"message":"..."}`)                                                                                                  |
 | `400`  | Request body is not valid JSON (`{"message":"Invalid JSON body"}`)                                                                                                                      |
 | `404`  | Unknown path or method (`{"message":"Route not found"}`)                                                                                                                                |
 | `500`  | Unexpected server error (details logged, not exposed)                                                                                                                                   |
 
-> **Note:** the `Book` schema in `models/book.model.js` requires `bookName` (a `String`, 5–100 characters), `author` (a `String`), `countInStock` (a `Number`, 1–255) and `price` (a `Number`, 1–10000). `image` is an optional URL and `dateCreated` defaults to now. `POST /books` checks the same limits with `express-validator` before the handler runs, so a body that fails them never reaches Mongoose. Mongoose strict mode drops fields that are not in the schema, so extra keys in the request body are not stored.
+> **Note:** the `Book` schema in `models/book.model.js` requires `bookName` (a `String`, 5–100 characters), `author` (a `String`), `countInStock` (a `Number`, 1–255) and `price` (a `Number`, 1–10000). `image` is an optional URL and `dateCreated` defaults to now. `POST /books` and `PUT /books/:id` check the same limits with the chains in `validators/book.validators.js` before the handler runs, so a body that fails them never reaches Mongoose. Change the schema and that one file together. Mongoose strict mode drops fields that are not in the schema, so extra keys in the request body are not stored.
 
 ### Scripts
 
@@ -135,7 +136,7 @@ Responses are always JSON:
 | `npm start`          | `node app.js`                                                                            | Run the server                             |
 | `npm run dev`        | `nodemon app.js`                                                                         | Run with auto-restart                      |
 | `npm test`           | `node --test`                                                                            | Node's built-in test runner (no tests yet) |
-| `npm run type-check` | `node --check` on `app.js`, `index.js`, `routes/books.routes.js`, `models/book.model.js` | Syntax check only                          |
+| `npm run type-check` | `node --check` on `app.js`, `index.js`, `routes/books.routes.js`, `validators/book.validators.js`, `models/book.model.js` | Syntax check only                          |
 
 ## Books API (`node_learning`)
 
