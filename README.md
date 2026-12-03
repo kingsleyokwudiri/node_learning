@@ -4,17 +4,17 @@ A collection of small Node.js/Express practice projects. Each project is self-co
 
 ## Projects
 
-| Folder                                                          | Stack                                            | What it is                                                                                                  | Port                          |
-| --------------------------------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| Folder                                                          | Stack                                                    | What it is                                                                                                  | Port                          |
+| --------------------------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------- |
 | [`inventory-management-system/`](./inventory-management-system) | Express 5, Mongoose 9, dotenv, express-validator, i18next | Inventory API backed by MongoDB. CRUD over `/books` (`POST`, `GET`, `GET /:id`, `PUT /:id`, `DELETE /:id`). | `3000` (from `.env`)          |
-| [`node_learning/`](./node_learning)                             | Express 5                                        | In-memory Books API with a client walkthrough script.                                                       | `3000` (override with `PORT`) |
-| [`db-api/`](./db-api)                                           | Express 5, pg, dotenv                            | Books API backed by PostgreSQL, with a client walkthrough that also checks data survives a restart.         | `3000` (from `.env`)          |
+| [`node_learning/`](./node_learning)                             | Express 5                                                | In-memory Books API with a client walkthrough script.                                                       | `3000` (override with `PORT`) |
+| [`db-api/`](./db-api)                                           | Express 5, pg, dotenv                                    | Books API backed by PostgreSQL, with a client walkthrough that also checks data survives a restart.         | `3000` (from `.env`)          |
 
 > All three projects default to port `3000`, so run one at a time. To run two, give one a different port, for example `PORT=3001 npm start` in `node_learning/` (PowerShell: `$env:PORT=3001; npm start`).
 
 ## Linting (all projects)
 
-ESLint is installed **once at the repository root** and checks every project in the repository. The root `package.json` is tooling only: it has no runtime dependencies and does not start any app.
+ESLint is installed **once at the repository root** and checks every project. The root `package.json` is tooling only: it has no runtime dependencies and does not start any app.
 
 ```bash
 npm install        # once, at the repo root
@@ -22,126 +22,69 @@ npm run lint       # report problems
 npm run lint:fix   # fix what can be fixed automatically
 ```
 
-- Config: `eslint.config.mjs` (ESLint 10 flat config) — `@eslint/js` recommended rules, Node globals, `sourceType: "commonjs"`.
-- The config file is ESM even though the projects are CommonJS; that is standard for ESLint 10 and does not change how the apps load.
-- Each sub-project keeps its own `node_modules` for its runtime dependencies. `npm install` at the root only installs ESLint.
-- VS Code: the ESLint extension uses the root install, so open the repository root as your workspace folder.
+The config is `eslint.config.mjs` (ESLint 10 flat config). It is ESM even though the projects are CommonJS, which is standard for ESLint 10. Open the repository root as your VS Code workspace folder so the ESLint extension uses the root install.
 
 ## Inventory management system
 
-The main project. Requires a MongoDB connection string. `app.js` is the entry point that loads `.env`, connects to MongoDB, and starts listening; `index.js` builds the Express app and mounts the routers. The pieces are split by responsibility:
+The main project, backed by MongoDB. `app.js` handles process concerns (dotenv, the `MONGODB_URI` check, `app.listen`, `mongoose.connect`); `index.js` builds the Express app and mounts the routers.
 
-| File                     | Holds                                                                                                                 |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| `app.js`                 | Process concerns only: dotenv, the `MONGODB_URI` check, `app.listen`, `mongoose.connect`                              |
-| `index.js`               | `express.json()`, i18next setup and middleware, mounts `booksRouter` at `/books`, the JSON `404` handler, the error handler, `module.exports = app` |
-| `routes/books.routes.js` | An `express.Router()` with the five book handlers                                                                     |
-| `validators/book.validators.js` | The `express-validator` chains shared by `POST /books` and `PUT /books/:id`                                    |
-| `models/book.model.js`   | `bookSchema` and the `Book` model                                                                                     |
-| `locales/en.json`, `locales/ar.json` | Translation strings, one file per language                                                               |
+| File                                 | Holds                                                                                                                 |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `app.js`                             | Process concerns only: dotenv, the `MONGODB_URI` check, `app.listen`, `mongoose.connect`                              |
+| `index.js`                           | `express.json()`, i18next setup and middleware, mounts `booksRouter` at `/books`, the JSON `404` handler, the error handler |
+| `routes/books.routes.js`             | An `express.Router()` with the five book handlers                                                                     |
+| `validators/book.validators.js`      | The `express-validator` chains shared by `POST /books` and `PUT /books/:id`                                           |
+| `models/book.model.js`               | `bookSchema` and the `Book` model                                                                                     |
+| `locales/en.json`, `locales/ar.json` | Translation strings, one file per language                                                                            |
 
 ```bash
 cd inventory-management-system
 npm install
-cp .env.example .env     # then set MONGODB_URI (and optionally PORT)
-npm run dev              # nodemon, restarts on file changes
-npm start                # plain node
+cp .env.example .env     # then set MONGODB_URI
+npm start                # or npm run dev (nodemon)
 ```
 
 ### Environment
 
-Copy `.env.example` to `.env`. `MONGODB_URI` is required — the app exits at startup with a clear message if it is missing. `.env` is gitignored; never commit real credentials.
-
-Either a hosted Atlas cluster or a local MongoDB server works; the app code does not change:
+`MONGODB_URI` is required — the app exits at startup if it is missing. `PORT` is optional and defaults to `3000`. `.env` is gitignored; never commit real credentials.
 
 | Target        | `MONGODB_URI`                                                   | Notes                                                    |
 | ------------- | --------------------------------------------------------------- | -------------------------------------------------------- |
 | MongoDB Atlas | `mongodb+srv://<username>:<password>@<cluster-host>/<database>` | Needs outbound TCP 27017.                                |
 | Local MongoDB | `mongodb://127.0.0.1:27017/inventory-management`                | Loopback only, so it works on networks that block 27017. |
 
-#### Local MongoDB (fallback for blocked networks)
-
-Some networks drop outbound TCP 27015–27017. `portquiz.net:80` connects while `portquiz.net:27017` and `8.8.8.8:27017` time out, and Atlas then reports _"Could not connect to any servers… IP that isn't whitelisted"_ even with `0.0.0.0/0` open. Rather than editing the Atlas access list, run MongoDB locally:
+If Atlas reports _"Could not connect to any servers… IP that isn't whitelisted"_ while `portquiz.net:80` connects but `portquiz.net:27017` times out, the network is blocking MongoDB ports. Install a local server instead:
 
 ```powershell
-winget install --id MongoDB.Server --exact --accept-package-agreements --accept-source-agreements
-winget install --id MongoDB.Shell --exact     # optional: mongosh, for verification
+winget install --id MongoDB.Server --exact
 ```
 
-The MSI installs a Windows service named `MongoDB` listening on `127.0.0.1:27017`, with data under `C:\Program Files\MongoDB\Server\<version>\data`. Keep the default `bindIp` — loopback-only needs no authentication and is not reachable from the network.
-
-Then put this in `.env` and restart the app:
-
-```
-MONGODB_URI=mongodb://127.0.0.1:27017/inventory-management
-```
-
-Verify before debugging the app:
-
-```powershell
-Get-Service MongoDB
-Test-NetConnection 127.0.0.1 -Port 27017
-mongosh "mongodb://127.0.0.1:27017/inventory-management" --eval "db.runCommand({ping:1})"
-```
-
-The database is created on the first write, and it is empty — nothing from Atlas is copied across. Uninstall with `winget uninstall --id MongoDB.Server`.
+The `MongoDB` Windows service listens on `127.0.0.1:27017`. Point `.env` at `mongodb://127.0.0.1:27017/inventory-management` and restart the app. Keep the default `bindIp` (loopback only) — there is no authentication. Check it with `Get-Service MongoDB` and `Test-NetConnection 127.0.0.1 -Port 27017`. The local database starts empty and is unrelated to Atlas data.
 
 ### Endpoints
 
 | Method   | Path         | Description                                                                                                                                                                                                                        |
 | -------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST`   | `/books`     | Creates a book from the JSON request body. Requires `bookName` (5–100 characters), `author`, `countInStock` (1–255) and `price` (1–10000); `image` is optional and must be an http(s) URL. Returns `201` with the stored document. |
+| `POST`   | `/books`     | Creates a book from the JSON body. Requires `bookName` (5–100 characters), `author`, `countInStock` (1–255) and `price` (1–10000); `image` is optional and must be an http(s) URL. Returns `201` with the stored document. |
 | `GET`    | `/books`     | Returns every book.                                                                                                                                                                                                                |
-| `GET`    | `/books/:id` | Returns one book, or `400` with `{"message":"Book not found"}` when no book has that id.                                                                                                                                           |
-| `PUT`    | `/books/:id` | Replaces a book with the JSON request body. The same four fields and limits as `POST` are required; `image` is optional. Returns `200` with `{"message":"Book updated successfully","updatedBook":{...}}`.                     |
-| `DELETE` | `/books/:id` | Deletes a book. Returns `200` with `{"message":"Book deleted successfully"}`.                                                                                                                                                      |
-
-`GET`/`PUT`/`DELETE /books/:id` all live in `routes/books.routes.js`, mounted by `index.js` under `/books`. Both `POST` and `PUT` validate their body with the chains exported from `validators/book.validators.js`, and every route with an `:id` checks that it is a MongoDB ObjectId; each route then hands the request to `handleValidationErrors` from the same file, which answers a failed request with the `400` shape above.
-
-Example:
+| `GET`    | `/books/:id` | Returns one book, or `400 {"message":"Book not found"}` when no book has that id.                                                                                                                                                  |
+| `PUT`    | `/books/:id` | Replaces a book. The same four fields and limits as `POST` are required; `image` is optional. Returns `200` with the updated book.                                                                                                |
+| `DELETE` | `/books/:id` | Deletes a book and returns `200` with `{"message":"Book deleted successfully"}`.                                                                                                                                                   |
 
 ```bash
 curl http://localhost:3000/books
-curl http://localhost:3000/books/<ID>
-
-curl -X POST http://localhost:3000/books \
-  -H "Content-Type: application/json" \
+curl -X POST http://localhost:3000/books -H "Content-Type: application/json" \
   -d '{"bookName":"The Pragmatic Programmer","author":"Hunt & Thomas","countInStock":3,"price":39.95}'
-
-curl -X PUT http://localhost:3000/books/<ID> \
-  -H "Content-Type: application/json" \
-  -d '{"bookName":"The Pragmatic Programmer","author":"Hunt & Thomas","countInStock":7,"price":39.95}'
-
 curl -X DELETE http://localhost:3000/books/<ID>
 ```
 
-Responses are always JSON:
+Validation failures and malformed JSON return `400`, an unknown path or method returns `404`, and unexpected errors return `500`. A failed validation uses `{"message":"Validation failed","errors":{"<field>":"<message>"}}`. Note that a valid ObjectId with no matching book also returns `400 {"message":"Book not found"}` rather than `404`.
 
-| Status | When                                                                                                                                                                                    |
-| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `200`  | Books returned by `GET /books` or `GET /books/:id`; `PUT` and `DELETE` succeeded                                                                                                        |
-| `201`  | Book created; returns the stored document                                                                                                                                               |
-| `400`  | `bookName`, `author`, `countInStock` or `price` missing or out of range, or `image` is not an absolute http(s) URL (`{"message":"Validation failed","errors":{"<field>":"<message>"}}`) |
-| `400`  | `:id` is not a valid ObjectId (`GET`, `PUT` and `DELETE` return `{"message":"Validation failed","errors":{"id":"Invalid book ID"}}`)                                                   |
-| `400`  | `:id` is a valid ObjectId but no book matches (`{"message":"Book not found"}`)                                                                                                          |
-| `400`  | Request body is not valid JSON (`{"message":"Invalid JSON body"}`)                                                                                                                      |
-| `404`  | Unknown path or method (`{"message":"Route not found"}`)                                                                                                                                |
-| `500`  | Unexpected server error (details logged, not exposed)                                                                                                                                   |
-
-> **Note:** the `Book` schema in `models/book.model.js` requires `bookName` (a `String`, 5–100 characters), `author` (a `String`), `countInStock` (a `Number`, 1–255) and `price` (a `Number`, 1–10000). `image` is an optional URL and `dateCreated` defaults to now. `POST /books` and `PUT /books/:id` check the same limits with the chains in `validators/book.validators.js` before the handler runs, so a body that fails them never reaches Mongoose. Change the schema and that one file together. Mongoose strict mode drops fields that are not in the schema, so extra keys in the request body are not stored.
+The `Book` schema requires `bookName`, `author`, `countInStock` and `price`; `image` is optional and `dateCreated` defaults to now. `POST` and `PUT` enforce the same limits with the chains in `validators/book.validators.js`, so change the schema and that file together. Mongoose strict mode drops keys that are not in the schema. `PUT` replaces the whole document, so all four required fields must be sent.
 
 ### Translations
 
-`index.js` sets up `i18next` with `i18next-fs-backend` and `i18next-http-middleware`. Translation strings live in `locales/en.json` and `locales/ar.json`; English is the fallback. The middleware detects the language from the request's `Accept-Language` header and adds `req.t` and `req.language`, so a handler can answer with `res.json({ message: req.t("testing") })`. No route uses translations yet — the setup is in place for handlers to adopt.
-
-### Scripts
-
-| Script               | Command                                                                                  | Purpose                                    |
-| -------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------ |
-| `npm start`          | `node app.js`                                                                            | Run the server                             |
-| `npm run dev`        | `nodemon app.js`                                                                         | Run with auto-restart                      |
-| `npm test`           | `node --test`                                                                            | Node's built-in test runner (no tests yet) |
-| `npm run type-check` | `node --check` on `app.js`, `index.js`, `routes/books.routes.js`, `validators/book.validators.js`, `models/book.model.js` | Syntax check only                          |
+`index.js` wires `i18next` with the `fs` backend and the HTTP middleware. Strings live in `locales/en.json` and `locales/ar.json`, with English as the fallback. The language comes from `Accept-Language`, and handlers can use `req.t("key")`. No route uses translations yet.
 
 ## Books API (`node_learning`)
 
@@ -151,10 +94,10 @@ An in-memory Express app: the books live in a JavaScript array, so restarting th
 cd node_learning
 npm install
 npm start          # http://localhost:3000
-npm run client     # in a second terminal: exercises every route, including a 404
+npm run client     # in a second terminal: exercises every route
 ```
 
-`PORT` overrides the default `3000`. `npm run dev` uses `node --watch` (no extra dependency) and restarts on file changes.
+`PORT` overrides the default `3000`; `npm run dev` uses `node --watch`.
 
 ### Endpoints
 
@@ -168,44 +111,17 @@ npm run client     # in a second terminal: exercises every route, including a 40
 | `PATCH`  | `/books/:id`          | Updates only the fields sent (`title`, `author`, `year`). Returns the updated book, `400` when a sent field is invalid or no fields were sent, or `404` for an unknown id.                    |
 | `DELETE` | `/books/:id`          | Deletes the book and returns `204` with no body, or `404` for an unknown id.                                                                                                                  |
 
-Unknown paths and unsupported methods return `404 {"message":"Route not found"}`. A malformed JSON body returns `400 {"message":"Invalid JSON body"}`. Unexpected errors return `500 {"message":"Internal server error"}`.
-
-The `Book` class in `book.js` holds `id`, `title`, `author` and `year`. Its `describe()` method returns `"<title> by <author> (<year>)"`, or omits the year when none was given. The four seeded books are defined in `index.js`; new books get the next numeric id.
-
-`client.js` is a manual end-to-end walkthrough, not an automated test suite. Its `request()` helper reads the response as text and parses JSON only when the body is non-empty, so `DELETE`'s empty `204` returns `{ status: 204, data: null }` instead of crashing.
-
-Example calls:
-
 ```bash
-curl http://localhost:3000/
-curl http://localhost:3000/books
 curl "http://localhost:3000/books?author=Robert%20C.%20Martin"
-curl http://localhost:3000/books/1
-curl http://localhost:3000/books/1/describe
-
-curl -X POST http://localhost:3000/books \
-  -H "Content-Type: application/json" \
+curl -X POST http://localhost:3000/books -H "Content-Type: application/json" \
   -d '{"title":"Refactoring","author":"Martin Fowler","year":1999}'
-
-curl -X PATCH http://localhost:3000/books/5 \
-  -H "Content-Type: application/json" \
-  -d '{"title":"Refactoring (2nd Edition)"}'
-
-curl -X DELETE http://localhost:3000/books/5
 ```
 
-### Scripts
-
-| Script           | Command                 | Purpose                                         |
-| ---------------- | ----------------------- | ----------------------------------------------- |
-| `npm start`      | `node index.js`         | Run the server                                  |
-| `npm run dev`    | `node --watch index.js` | Restart on file changes                         |
-| `npm run client` | `node client.js`        | Run the walkthrough against a running server    |
-| `npm test`       | `node --test`           | Node's built-in test runner (no test files yet) |
+The `Book` class in `book.js` holds `id`, `title`, `author` and `year`; `describe()` returns `"<title> by <author> (<year>)"`, omitting the year when none was given. `client.js` is a manual walkthrough, not an automated test; it parses the body only when it is non-empty, so `DELETE`'s empty `204` is handled.
 
 ## Books API with PostgreSQL (`db-api`)
 
-The PostgreSQL counterpart to `node_learning/`: same five routes over a `books` table, and the data actually survives a restart. Two files plus a schema:
+The PostgreSQL counterpart to `node_learning/`: same five routes over a `books` table, and the data survives a restart.
 
 | File         | Holds                                                                                |
 | ------------ | ------------------------------------------------------------------------------------ |
@@ -223,14 +139,7 @@ npm start                           # http://localhost:3000
 npm run client                      # in a second terminal
 ```
 
-### Environment
-
-| Variable       | Required | Example                                               |
-| -------------- | -------- | ----------------------------------------------------- |
-| `DATABASE_URL` | yes      | `postgres://postgres:password@localhost:5432/db_name` |
-| `PORT`         | no       | `3000` (the default when unset)                       |
-
-The app exits at startup with a clear message if `DATABASE_URL` is missing. The database itself must already exist — `schema.sql` creates the `books` table, not the database. `schema.sql` is not idempotent: running it twice fails on `CREATE TABLE books`.
+`DATABASE_URL` is required and `PORT` defaults to `3000`. The app exits at startup if `DATABASE_URL` is missing. The database must already exist — `schema.sql` creates the `books` table, not the database, and is not idempotent.
 
 ### Endpoints
 
@@ -238,51 +147,24 @@ The app exits at startup with a clear message if `DATABASE_URL` is missing. The 
 | -------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET`    | `/books`     | Returns every book, ordered by `id`.                                                                                                                                |
 | `GET`    | `/books/:id` | Returns one book, `404 {"message":"Book not found"}` for a missing id.                                                                                              |
-| `POST`   | `/books`     | Creates a book from `title` and `author`. Returns `201` with the stored row (`RETURNING *`), or `400 {"message":"Validation failed","errors":{...}}`.               |
+| `POST`   | `/books`     | Creates a book from `title` and `author`. Returns `201` with the stored row, or `400 {"message":"Validation failed","errors":{...}}`.                               |
 | `PATCH`  | `/books/:id` | Updates only the fields sent (`title`, `author`). Returns the updated row, `400 {"message":"No fields to update"}` when neither is sent, or `404` for a missing id. |
-| `DELETE` | `/books/:id` | Deletes the book and returns `204` with no body, or `404` when no row matched (`rowCount` is 0).                                                                    |
-
-An id that is not a positive integer returns `400 {"message":"Invalid book id"}`. Unknown paths and methods return `404 {"message":"Route not found"}`. A malformed JSON body returns `400 {"message":"Invalid JSON body"}`. Unexpected errors are logged and return `500 {"message":"Internal server error"}`.
-
-Example calls:
+| `DELETE` | `/books/:id` | Deletes the book and returns `204` with no body, or `404` when no row matched.                                                                                      |
 
 ```bash
 curl http://localhost:3000/books
-curl http://localhost:3000/books/1
-
-curl -X POST http://localhost:3000/books \
-  -H "Content-Type: application/json" \
+curl -X POST http://localhost:3000/books -H "Content-Type: application/json" \
   -d '{"title":"The Pragmatic Programmer","author":"Hunt & Thomas"}'
-
-curl -X PATCH http://localhost:3000/books/4 \
-  -H "Content-Type: application/json" \
-  -d '{"author":"Andrew Hunt and David Thomas"}'
-
-curl -X DELETE http://localhost:3000/books/4
 ```
+
+An id that is not a positive integer returns `400 {"message":"Invalid book id"}`. Unknown paths return `404`, malformed JSON returns `400`, and unexpected errors return `500`.
 
 ### Proving the data is in the database
 
-`npm run client` walks through every route, including the error cases, then leaves one row titled `Persisted Book` behind. Restart the server and run:
-
-```bash
-npm run client:persistence
-```
-
-If it prints `PASS "Persisted Book" is still in Postgres after the restart`, the row came back from PostgreSQL rather than from memory. Delete it with `DELETE /books/<id>` if you want a clean table. A later `npm run client` clears any leftover `Persisted Book` rows first.
-
-### Scripts
-
-| Script                       | Command                                             | Purpose                                         |
-| ---------------------------- | --------------------------------------------------- | ----------------------------------------------- |
-| `npm start`                  | `node server.js`                                    | Run the server                                  |
-| `npm run dev`                | `nodemon server.js`                                 | Restart on file changes                         |
-| `npm run client`             | `node client.js`                                    | Full walkthrough against a running server       |
-| `npm run client:persistence` | `node client.js persistence`                        | Check the row survived a restart                |
-| `npm test`                   | `node --test`                                       | Node's built-in test runner (no test files yet) |
-| `npm run type-check`         | `node --check` on `server.js`, `db.js`, `client.js` | Syntax check only                               |
+`npm run client` leaves one row titled `Persisted Book` behind. Restart the server and run `npm run client:persistence`; if it prints `PASS "Persisted Book" is still in Postgres after the restart`, the row came from PostgreSQL. A later `npm run client` clears leftover `Persisted Book` rows first.
 
 ## Notes
 
 - Node's `--watch`/nodemon do not reload `.env`; restart after changing it.
 - If a route suddenly returns `404` after you edited the code, check for a stale server still holding the port — the old process keeps serving the old routes.
+- Each project's `package.json` lists its scripts (`start`, `dev`, `test`, and the walkthroughs).
