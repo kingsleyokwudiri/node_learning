@@ -6,7 +6,7 @@ A collection of small Node.js/Express practice projects. Each project is self-co
 
 | Folder                                                          | Stack                                            | What it is                                                                                                  | Port                          |
 | --------------------------------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| [`inventory-management-system/`](./inventory-management-system) | Express 5, Mongoose 9, dotenv, express-validator | Inventory API backed by MongoDB. CRUD over `/books` (`POST`, `GET`, `GET /:id`, `PUT /:id`, `DELETE /:id`). | `3000` (from `.env`)          |
+| [`inventory-management-system/`](./inventory-management-system) | Express 5, Mongoose 9, dotenv, express-validator, i18next | Inventory API backed by MongoDB. CRUD over `/books` (`POST`, `GET`, `GET /:id`, `PUT /:id`, `DELETE /:id`). | `3000` (from `.env`)          |
 | [`node_learning/`](./node_learning)                             | Express 5                                        | In-memory Books API with a client walkthrough script.                                                       | `3000` (override with `PORT`) |
 | [`db-api/`](./db-api)                                           | Express 5, pg, dotenv                            | Books API backed by PostgreSQL, with a client walkthrough that also checks data survives a restart.         | `3000` (from `.env`)          |
 
@@ -34,10 +34,11 @@ The main project. Requires a MongoDB connection string. `app.js` is the entry po
 | File                     | Holds                                                                                                                 |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
 | `app.js`                 | Process concerns only: dotenv, the `MONGODB_URI` check, `app.listen`, `mongoose.connect`                              |
-| `index.js`               | `express.json()`, mounts `booksRouter` at `/books`, the JSON `404` handler, the error handler, `module.exports = app` |
+| `index.js`               | `express.json()`, i18next setup and middleware, mounts `booksRouter` at `/books`, the JSON `404` handler, the error handler, `module.exports = app` |
 | `routes/books.routes.js` | An `express.Router()` with the five book handlers                                                                     |
 | `validators/book.validators.js` | The `express-validator` chains shared by `POST /books` and `PUT /books/:id`                                    |
 | `models/book.model.js`   | `bookSchema` and the `Book` model                                                                                     |
+| `locales/en.json`, `locales/ar.json` | Translation strings, one file per language                                                               |
 
 ```bash
 cd inventory-management-system
@@ -128,6 +129,10 @@ Responses are always JSON:
 | `500`  | Unexpected server error (details logged, not exposed)                                                                                                                                   |
 
 > **Note:** the `Book` schema in `models/book.model.js` requires `bookName` (a `String`, 5–100 characters), `author` (a `String`), `countInStock` (a `Number`, 1–255) and `price` (a `Number`, 1–10000). `image` is an optional URL and `dateCreated` defaults to now. `POST /books` and `PUT /books/:id` check the same limits with the chains in `validators/book.validators.js` before the handler runs, so a body that fails them never reaches Mongoose. Change the schema and that one file together. Mongoose strict mode drops fields that are not in the schema, so extra keys in the request body are not stored.
+
+### Translations
+
+`index.js` sets up `i18next` with `i18next-fs-backend` and `i18next-http-middleware`. Translation strings live in `locales/en.json` and `locales/ar.json`; English is the fallback. The middleware detects the language from the request's `Accept-Language` header and adds `req.t` and `req.language`, so a handler can answer with `res.json({ message: req.t("testing") })`. No route uses translations yet — the setup is in place for handlers to adopt.
 
 ### Scripts
 

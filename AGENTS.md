@@ -19,6 +19,7 @@ The `db-api` app is the PostgreSQL counterpart, kept as small as possible: `db.j
 - Database: MongoDB via Mongoose 9 (`inventory-management-system/`), PostgreSQL via `pg` 8 (`db-api/`); `node_learning/` keeps books in memory
 - Configuration: `dotenv` (`inventory-management-system/` and `db-api/`). `node_learning/` reads `PORT` from the environment with a `3000` default.
 - Validation: `express-validator` 7 (`inventory-management-system/`), used by the chains in `validators/book.validators.js`. It is a runtime dependency because the serving code requires it — `npm install --omit=dev` must still install it, so do not move it to `devDependencies`.
+- Translations: `i18next` 27 with `i18next-fs-backend` and `i18next-http-middleware` (`inventory-management-system/` only). Strings live in `locales/en.json` and `locales/ar.json`; English is the fallback language.
 - Module system: CommonJS (`require` / `module.exports`) — `package.json` sets `"type": "commonjs"`
 - Language: plain JavaScript, no TypeScript or build step
 - Linting: ESLint 10 (flat config), installed once in the **root** `package.json` and shared by every project
@@ -85,13 +86,16 @@ eslint.config.mjs # ESLint 10 flat config for every project (ESM file)
 .gitignore        # Root ignores: node_modules/, .env*, *.log
 inventory-management-system/
   app.js          # Entry point: dotenv, MONGODB_URI check, app.listen, mongoose.connect
-  index.js        # Express app: express.json, mounts booksRouter at /books, JSON 404, error handler
+  index.js        # Express app: express.json, i18next middleware, mounts booksRouter at /books, JSON 404, error handler
   models/
     book.model.js # bookSchema + Book model (mongoose.model("Book", ...))
   routes/
     books.routes.js # express.Router(): POST /, GET /, GET /:id, PUT /:id, DELETE /:id
   validators/
     book.validators.js # express-validator chains shared by POST / and PUT /:id
+  locales/
+    en.json       # English translation strings (fallback language)
+    ar.json       # Arabic translation strings
   package.json    # Dependencies and scripts (start, dev via nodemon, test, type-check)
   .env.example    # Template for MONGODB_URI and PORT
 node_learning/    # In-memory Books API on port 3000
@@ -151,6 +155,7 @@ Tests run with Node's built-in test runner (`node --test`). No app has test file
 
 - **Credentials are loaded from `.env`** (gitignored): `MONGODB_URI` in `inventory-management-system/`, `DATABASE_URL` in `db-api/`. Never hardcode connection strings or commit `.env`. Both `.env.example` files document the required variables with placeholders. Log the connection *host* at most, never the full string.
 - `mongoose.connect(...)` is called after `app.listen(...)` and is not awaited before serving traffic. Keep this ordering in mind: handlers can run before the database is ready.
+- **Translations are wired but no route uses them yet.** `index.js` initialises `i18next` with the `fs` backend, `LanguageDetector` and `handle` middleware, then mounts `booksRouter`. The `loadPath` is `path.join(__dirname, "locales", "{{lng}}.json")`, so `node app.js` works from any working directory; do not replace it with a relative `./locales` path. `fallbackLng` is `"en"` and `supportedLngs` is `["en", "ar"]`. The middleware sets `req.t` and `req.language` from `Accept-Language`; a handler that wants translated text should call `req.t("key")`. Add a key to **both** `locales/en.json` and `locales/ar.json`, and keep the fallback language complete.
 - **`Book` has four required fields**, `bookName` (`String`, 5–100 characters), `author` (`String`), `countInStock` (`Number`, 1–255) and `price` (`Number`, 1–10000); `image` is an optional URL (`""` allowed) and `dateCreated` defaults to now. Mongoose strict mode drops unknown paths, so extra keys in the request body are not stored. Add fields to `bookSchema` (in `models/book.model.js`) rather than relying on arbitrary body keys, and update this list whenever `bookSchema` changes.
 - **`POST /books` and `PUT /books/:id` both validate with `express-validator`, using the same chains from `validators/book.validators.js`.** The chains mirror the schema limits above, so the schema and that file must be changed together. `createBookValidation` is the shared body list; `updateBookValidation` is that list plus `param("id").isMongoId()`. Both routes then pass `handleValidationErrors` from the same file, which returns `400` with `{"message":"Validation failed","errors":{"<field>":"<message>"}}` — the field→message object, matching what the Mongoose `ValidationError` branch in `index.js` produces — and calls `next()` when the request is valid. Keep that middleware between the chains and the handler. `bookName` and `author` are `.trim()`ed, which writes the trimmed value back into `req.body`; `image` uses `.optional({ values: "falsy" })` so a missing value or `""` skips the URL check. **`PUT` replaces the whole document, so all four required fields must be sent**; a partial body such as `{"countInStock":7}` now returns `400` instead of updating one field. `PUT` also passes `runValidators: true` to `findByIdAndUpdate`, which does not run schema validators by default, so the schema remains the second line of defence.
 - Each book handler wraps its own `try`/`catch` and returns `400` with `error.message`. The `index.js` error middleware is the second line of defence for anything a handler does not catch: Express 5 forwards rejected promises from async handlers to it. Anything thrown outside a request (e.g. in `mongoose.connect`) is not covered.

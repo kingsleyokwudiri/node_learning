@@ -6,12 +6,34 @@
 // 400 - bad request, 401 - unauthorized, 403 - forbidden, 404 - not found
 // 405 - method not allowed, 409 - conflict, 422 - unprocessable entity, 429 - too many requests
 
+const path = require("path");
 const express = require("express");
+const i18next = require("i18next");
+const backend = require("i18next-fs-backend");
+const middleware = require("i18next-http-middleware");
+
+// Translations live in locales/<language>.json. The path is resolved from
+// __dirname so `node app.js` works from any working directory.
+i18next
+  .use(backend)
+  .use(middleware.LanguageDetector)
+  .init({
+    fallbackLng: "en",
+    supportedLngs: ["en", "ar"],
+    preload: ["en", "ar"],
+    backend: {
+      loadPath: path.join(__dirname, "locales", "{{lng}}.json"),
+    },
+  });
+
 const booksRouter = require("./routes/books.routes");
 
 const app = express();
 // for JSON request body parsing
 app.use(express.json());
+// Adds `req.t` and `req.language` to every request; the language comes from
+// the Accept-Language header, falling back to `en`.
+app.use(middleware.handle(i18next));
 
 // The book handlers live in routes/books.routes.js; mounting them here keeps
 // the /books prefix in one place. Must stay above the 404 handler.
