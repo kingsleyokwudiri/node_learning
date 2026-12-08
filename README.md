@@ -9,8 +9,9 @@ A collection of small Node.js/Express practice projects. Each project is self-co
 | [`inventory-management-system/`](./inventory-management-system) | Express 5, Mongoose 9, dotenv, express-validator, i18next | Inventory API backed by MongoDB. CRUD over `/books` (`POST`, `GET`, `GET /:id`, `PUT /:id`, `DELETE /:id`). | `3000` (from `.env`)          |
 | [`node_learning/`](./node_learning)                             | Express 5                                                | In-memory Books API with a client walkthrough script.                                                       | `3000` (override with `PORT`) |
 | [`db-api/`](./db-api)                                           | Express 5, pg, dotenv                                    | Books API backed by PostgreSQL, with a client walkthrough that also checks data survives a restart.         | `3000` (from `.env`)          |
+| [`postgres/`](./postgres)                                       | Express 5, Sequelize, pg, dotenv                         | Scratch Express app for practising PostgreSQL with Sequelize. Packages installed; only `/` is implemented. | `3000` (override with `PORT`) |
 
-> All three projects default to port `3000`, so run one at a time. To run two, give one a different port, for example `PORT=3001 npm start` in `node_learning/` (PowerShell: `$env:PORT=3001; npm start`).
+> All four projects default to port `3000`, so run one at a time. To run two, give one a different port, for example `PORT=3001 npm start` in `node_learning/` (PowerShell: `$env:PORT=3001; npm start`).
 
 ## Linting (all projects)
 
@@ -162,6 +163,19 @@ An id that is not a positive integer returns `400 {"message":"Invalid book id"}`
 ### Proving the data is in the database
 
 `npm run client` leaves one row titled `Persisted Book` behind. Restart the server and run `npm run client:persistence`; if it prints `PASS "Persisted Book" is still in Postgres after the restart`, the row came from PostgreSQL. A later `npm run client` clears leftover `Persisted Book` rows first.
+
+## Postgres practice app (`postgres`)
+
+A scratch project for practising PostgreSQL with Sequelize. Only the skeleton exists: `app.js` builds the app, serves `GET /`, and owns the JSON `404` and `500` handlers.
+
+```bash
+cd postgres
+npm install
+npm start          # http://localhost:3000
+npm run dev        # nodemon
+```
+
+`PORT` overrides the default `3000`. The dependencies are installed but unused so far: `express`, `pg`, `sequelize` and `dotenv` under `dependencies`, `nodemon` under `devDependencies`. There is no `.env`, no Sequelize connection, no model and no route beyond `/`. `db-api/` remains the working PostgreSQL API and uses raw `pg` queries, so do not treat the two folders as the same app.
 
 ## Notes
 

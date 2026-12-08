@@ -35,6 +35,7 @@ export default [
       "inventory-management-system/index.js",
       "node_learning/index.js",
       "db-api/server.js",
+      "postgres/app.js",
     ],
     rules: {
       "no-unused-vars": ["error", { argsIgnorePattern: "^next$" }],
