@@ -26,14 +26,19 @@ i18next
     },
   });
 
+// Adds `req.t` and `req.language` to every request; the language comes from
+// the Accept-Language header, falling back to `en`.
+
 const booksRouter = require("./routes/books.routes");
 
 const app = express();
 // for JSON request body parsing
 app.use(express.json());
-// Adds `req.t` and `req.language` to every request; the language comes from
-// the Accept-Language header, falling back to `en`.
 app.use(middleware.handle(i18next));
+
+app.get("/testing", (req, res) => {
+  res.send(req.t("testing"));
+});
 
 // The book handlers live in routes/books.routes.js; mounting them here keeps
 // the /books prefix in one place. Must stay above the 404 handler.
