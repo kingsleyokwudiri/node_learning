@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node app.js",
     "dev": "nodemon app.js",
-    "test": "node --test"
+    "test": "node --test",
+    "type-check": "node --check app.js && node --check config/config.js && node --check controller/authController.js && node --check routes/authRoute.js && node --check db/models/index.js && node --check db/models/user.js && node --check db/migrations/20261210164235-create-user.js"
   },
   "keywords": [],
   "author": "",

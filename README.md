@@ -9,9 +9,9 @@ A collection of small Node.js/Express practice projects. Each project is self-co
 | [`inventory-management-system/`](./inventory-management-system) | Express 5, Mongoose 9, dotenv, express-validator, i18next | Inventory API backed by MongoDB. CRUD over `/books` (`POST`, `GET`, `GET /:id`, `PUT /:id`, `DELETE /:id`). | `3000` (from `.env`)          |
 | [`node_learning/`](./node_learning)                             | Express 5                                                | In-memory Books API with a client walkthrough script.                                                       | `3000` (override with `PORT`) |
 | [`db-api/`](./db-api)                                           | Express 5, pg, dotenv                                    | Books API backed by PostgreSQL, with a client walkthrough that also checks data survives a restart.         | `3000` (from `.env`)          |
-| [`postgres/`](./postgres)                                       | Express 5, Sequelize, pg, dotenv                         | Scratch Express app for practising PostgreSQL with Sequelize. Packages installed; only `/` is implemented. | `3000` (override with `PORT`) |
+| [`postgres/`](./postgres)                                       | Express 5, Sequelize 6, pg, dotenv                       | Sequelize practice app: a migrated `users` table and a single `POST /api/v1/auth/signup` route.            | `3000` (override with `APP_PORT`) |
 
-> All four projects default to port `3000`, so run one at a time. To run two, give one a different port, for example `PORT=3001 npm start` in `node_learning/` (PowerShell: `$env:PORT=3001; npm start`).
+> All four projects default to port `3000`, so run one at a time. To run two, give one a different port, for example `PORT=3001 npm start` in `node_learning/` (PowerShell: `$env:PORT=3001; npm start`). In `postgres/` the variable is `APP_PORT`, not `PORT`.
 
 ## Linting (all projects)
 
@@ -166,16 +166,42 @@ An id that is not a positive integer returns `400 {"message":"Invalid book id"}`
 
 ## Postgres practice app (`postgres`)
 
-A scratch project for practising PostgreSQL with Sequelize. Only the skeleton exists: `app.js` builds the app, serves `GET /`, and owns the JSON `404` and `500` handlers.
+A practice app for PostgreSQL through Sequelize, the ORM counterpart to `db-api/`. It has a `users` model, a migration that creates the table, and one route.
+
+| File                        | Holds                                                                     |
+| --------------------------- | ------------------------------------------------------------------------- |
+| `app.js`                    | dotenv, `express.json()`, mounts `authRouter` at `/api/v1/auth`, JSON `404` and error handlers |
+| `config/config.js`          | dotenv, plus the `development`/`test`/`production` connection blocks read from `DB_*` |
+| `db/models/index.js`        | The only Sequelize instance; loads every model in `db/models/`            |
+| `db/models/user.js`         | The `user` model over the `users` table, with soft deletes                |
+| `db/migrations/`            | `create-user`, which creates `users` and its `userType` enum              |
+| `controller/authController.js` | The `signup` handler                                                   |
+| `routes/authRoute.js`       | `POST /api/v1/auth/signup`                                                |
 
 ```bash
 cd postgres
 npm install
-npm start          # http://localhost:3000
-npm run dev        # nodemon
+cp .env.example .env        # then set DB_USERNAME, DB_PASSWORD and DB_NAME
+npx sequelize-cli db:create
+npx sequelize-cli db:migrate
+npm start                   # http://localhost:3000
 ```
 
-`PORT` overrides the default `3000`. The dependencies are installed but unused so far: `express`, `pg`, `sequelize` and `dotenv` under `dependencies`, `nodemon` under `devDependencies`. There is no `.env`, no Sequelize connection, no model and no route beyond `/`. `db-api/` remains the working PostgreSQL API and uses raw `pg` queries, so do not treat the two folders as the same app.
+`APP_PORT` overrides the default `3000`. The connection comes from `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME`, `DB_HOST`, `DB_PORT` and `DB_DIALECT`; `.env` is gitignored and `.env.example` documents every variable with placeholders. The app does not create the table itself — run the migration first, or every query fails.
+
+### Endpoints
+
+| Method | Path                    | Description                                                                                              |
+| ------ | ----------------------- | -------------------------------------------------------------------------------------------------------- |
+| `POST` | `/api/v1/auth/signup`   | Returns `200 {"status":"success","message":"User signed up successfully"}`. It does not create a user yet. |
+
+```bash
+curl -X POST http://localhost:3000/api/v1/auth/signup -H "Content-Type: application/json" -d '{}'
+```
+
+Unknown paths and unsupported methods return `404 {"status":"fail","message":"Route not found"}`, malformed JSON returns `400 {"status":"fail","message":"Invalid JSON body"}`, and unexpected errors return `500`. `GET /` is not a health check — it returns the same `404`.
+
+The model reads `db.models.user` (lowercase) and uses `paranoid: true`, so deleting a row sets `deletedAt` instead of removing it; `destroy({ force: true })` does remove it. `db-api/` remains the raw-`pg` PostgreSQL API, so do not treat the two folders as the same app.
 
 ## Notes
 
